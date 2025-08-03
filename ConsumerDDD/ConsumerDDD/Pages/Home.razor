@@ -1,0 +1,100 @@
+﻿@page "/"
+@using System.Text.Json
+@using System.Net.Http
+@using ConsumerDDD.Models
+@inject HttpClient Http
+
+<PageTitle>ConsumerDDD</PageTitle>
+
+<h1>Consumidor da API de DDD</h1>
+
+<p>
+    Esta aplicação consome a API de DDDs do BrasilAPI. Digite um DDD e clique em "Consultar".
+</p>
+
+<div class="input-group mb-3">
+    <input type="text" class="form-control" placeholder="Digite o DDD (ex: 31)" @bind="inputDdd" />
+    <div class="input-group-append">
+        <button class="btn btn-primary" type="button" @onclick="ConsultarDdd">Consultar</button>
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <p><em>Carregando dados da API...</em></p>
+}
+else if (response != null)
+{
+    <h2>Dados para o DDD @inputDdd</h2>
+
+    @if (ouroPretoEncontrada)
+    {
+        <p style="color: green; font-weight: bold;">Encontrou uma cidade histórica de Minas Gerais (Ouro Preto)!</p>
+    }
+
+    <h3>Contagem de cidades: @response.Cities.Count</h3>
+
+    <div style="border: 1px solid #ccc; padding: 15px; margin-bottom: 20px; border-radius: 5px;">
+        <h3>Estado: @response.State</h3>
+        <h4>Cidades:</h4>
+        <ul>
+            @foreach (var city in response.Cities)
+            {
+                <li>@city</li>
+            }
+        </ul>
+    </div>
+}
+else if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@code {
+    private DDD? response;
+    private string? inputDdd;
+    private bool isLoading;
+    private string? errorMessage;
+    private bool ouroPretoEncontrada;
+
+    private async Task ConsultarDdd()
+    {
+        if (string.IsNullOrWhiteSpace(inputDdd) || !int.TryParse(inputDdd, out _))
+        {
+            errorMessage = "Por favor, digite um DDD válido.";
+            response = null;
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = string.Empty;
+        response = null;
+        ouroPretoEncontrada = false;
+
+        try
+        {
+            response = await Http.GetFromJsonAsync<DDD>($"https://brasilapi.com.br/api/ddd/v1/{inputDdd}");
+            if (response != null)
+            {
+                if (inputDdd == "31" && response.Cities.Contains("OURO PRETO"))
+                {
+                    ouroPretoEncontrada = true;
+                }
+            }
+            else
+            {
+                errorMessage = "Não foi possível encontrar dados para o DDD fornecido.";
+            }
+        }
+        catch (HttpRequestException)
+        {
+            errorMessage = "Não foi possível consultar a API. Verifique a sua conexão ou tente novamente.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+}
